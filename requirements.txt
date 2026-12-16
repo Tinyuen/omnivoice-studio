@@ -1,0 +1,26 @@
+# OmniVoice Studio 运行依赖
+# 安装：python3 -m pip install -r requirements.txt
+# 注意：Python 建议 3.10 - 3.12；torch / torchaudio 请按你的平台从
+#       https://pytorch.org/get-started/locally/ 选择合适的版本安装后再装本文件。
+
+# 推理核心（如已安装合适版本可按需调整）
+torch>=2.4
+torchaudio>=2.4
+transformers>=5.3.0
+accelerate
+librosa
+numpy
+soundfile
+pydub
+
+# Web 服务
+fastapi>=0.110
+uvicorn>=0.27
+pydantic>=2.0
+
+# 音频转码（m4a/mp3 参考音频 → wav，无需系统 ffmpeg）
+imageio-ffmpeg
+
+# OmniVoice 本体（0.2.1）
+# 如网络通畅可直接：
+omnivoice>=0.2.1

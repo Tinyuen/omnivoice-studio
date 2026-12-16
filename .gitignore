@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+build/
+dist/
+*.egg-info/
+
+# 运行时数据（用户音色、生成音频、日志）
+app/voices/*
+!app/voices/.gitkeep
+app/outputs/*
+!app/outputs/.gitkeep
+*.log
+
+# 大模型权重（体积约 3GB，请单独下载，不入库）
+models/
+
+# 系统 / 编辑器
+.DS_Store
+.idea/
+.vscode/

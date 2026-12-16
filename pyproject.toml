@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnivoice-studio"
+version = "1.0.0"
+description = "OmniVoice Studio — a local, private voice synthesis workbench with a CLI for install/start/stop."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "OmniVoice Studio contributors" }]
+keywords = ["tts", "voice-clone", "omnivoice", "fastapi", "pwa"]
+# 仅 CLI 自身的轻量依赖。模型推理所需的 torch/omnivoice 由 `ovs install`
+# 安装到独立的运行时虚拟环境（~/.omnivoice/venv），不在此声明。
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+dev = ["build>=1.0", "twine>=5.0"]
+
+[project.scripts]
+omnivoice-studio = "ovs_cli.cli:main"
+ovs = "ovs_cli.cli:main"
+
+[tool.setuptools]
+packages = ["ovs_cli", "app"]
+
+[tool.setuptools.package-data]
+app = ["static/*", "static/icons/*"]
+
+[project.urls]
+Homepage = "https://github.com/Tinyuen/omnivoice-studio"
+Website = "https://github.com/Tinyuen/omnivoice-studio-website"
