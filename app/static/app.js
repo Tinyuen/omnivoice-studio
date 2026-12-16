@@ -25,6 +25,19 @@ const state = {
   deferredPrompt: null,
   busy: false,
   wave: { peaks: [], duration: 0, ctx: null },
+  // 资源管理
+  outputs: [],
+  resourcePage: 1,
+  resourcePageSize: 10,
+  resourcePeaks: {},
+  resourceRates: {},
+  resourceAudio: {},
+  // 在线录音
+  recorder: null,
+  recordStream: null,
+  recordChunks: [],
+  recordTimer: null,
+  recordSeconds: 0,
 };
 
 async function api(path, options = {}) {
@@ -48,12 +61,10 @@ function updateEngineUI() {
   const busy = state.busy || state.status.generating;
   $('engine-dot').classList.toggle('on', state.status.running);
   $('engine-label').textContent = state.status.running
-    ? `引擎运行中 · ${state.status.device || 'mps'}` : '引擎未启动';
-  $('btn-start').disabled = state.status.running || busy;
-  $('btn-stop').disabled = !state.status.running || busy;
+    ? `引擎运行中 · ${state.status.device || 'mps'}` : '引擎待命';
   $('btn-generate').disabled = busy;
   if (!state.busy) {
-    setStatus(state.status.running ? '引擎已就绪，可以生成。' : '引擎未启动，生成时会自动启动。');
+    setStatus(state.status.running ? '引擎已就绪，可以生成。' : '引擎待命，生成时会自动加载模型。');
   }
 }
 
@@ -69,12 +80,6 @@ async function refreshStatus() {
 async function startEngine() {
   setStatus('正在加载模型，约需 10–30 秒……');
   state.status = await api('/api/start', { method: 'POST' });
-  updateEngineUI();
-}
-
-async function stopEngine() {
-  setStatus('正在停止引擎……');
-  state.status = await api('/api/stop', { method: 'POST' });
   updateEngineUI();
 }
 
@@ -352,10 +357,102 @@ async function saveVoice() {
   }
 }
 
+// ---------- 在线录音 ----------
+function switchRefSource(src) {
+  document.querySelectorAll('.src-tab').forEach((el) => el.classList.toggle('active', el.dataset.src === src));
+  $('ref-upload-block').hidden = src !== 'upload';
+  $('ref-record-block').hidden = src !== 'record';
+  if (src !== 'record' && state.recorder && state.recorder.state === 'recording') {
+    stopRecording();
+  }
+}
+
+function fmtClock(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function pickRecorderMime() {
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  const Ctor = window.MediaRecorder;
+  if (!Ctor || !Ctor.isTypeSupported) return '';
+  return candidates.find((m) => Ctor.isTypeSupported(m)) || '';
+}
+
+async function startRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    setStatus('当前浏览器或环境不支持录音，请使用上传文件方式。', true);
+    return;
+  }
+  const btn = $('btn-record');
+  btn.disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.recordStream = stream;
+    state.recordChunks = [];
+    state.recordSeconds = 0;
+    const mime = pickRecorderMime();
+    state.recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    state.recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) state.recordChunks.push(event.data);
+    };
+    state.recorder.onstop = () => {
+      const blob = new Blob(state.recordChunks, { type: state.recorder.mimeType || 'audio/webm' });
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.refAudio = reader.result;
+        $('record-audio').src = reader.result;
+        $('record-playback').hidden = false;
+        $('ref-file-name').textContent = `在线录音 · ${fmtClock(state.recordSeconds)}`;
+        refreshSaveButton();
+        setStatus(`录音完成（${fmtClock(state.recordSeconds)}），可试听后填写参考文字。`);
+      };
+      reader.readAsDataURL(blob);
+      if (state.recordStream) {
+        state.recordStream.getTracks().forEach((t) => t.stop());
+        state.recordStream = null;
+      }
+    };
+    state.recorder.start();
+    $('record-timer').hidden = false;
+    $('record-timer').textContent = '00:00';
+    $('record-status').textContent = '录音中……再次点击结束';
+    btn.querySelector('span').textContent = '停止录音';
+    btn.classList.add('recording');
+    state.recordTimer = setInterval(() => {
+      state.recordSeconds += 1;
+      $('record-timer').textContent = fmtClock(state.recordSeconds);
+    }, 1000);
+  } catch (err) {
+    setStatus(`无法使用麦克风：${err.message || '未授权'}。可改用上传文件。`, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function stopRecording() {
+  if (state.recordTimer) { clearInterval(state.recordTimer); state.recordTimer = null; }
+  if (state.recorder && state.recorder.state === 'recording') state.recorder.stop();
+  const btn = $('btn-record');
+  btn.querySelector('span').textContent = '重新录音';
+  btn.classList.remove('recording');
+  $('record-status').textContent = '录音已结束，可试听或重新录制';
+}
+
+function toggleRecording() {
+  if (state.recorder && state.recorder.state === 'recording') stopRecording();
+  else startRecording();
+}
+
 function renderDesignCategories() {
   const wrap = $('design-categories');
+  // 保留语言字段节点（含已填充的选项），渲染后插到“英文口音”前面
+  const langField = $('design-language-field');
   wrap.innerHTML = '';
   (state.options.design_categories || []).forEach((cat) => {
+    // 语言不再单独占一行，作为网格项插入到英文口音之前
+    if (cat.key === 'accent' && langField) wrap.appendChild(langField);
     const label = document.createElement('label');
     label.className = 'field';
     const span = document.createElement('span');
@@ -373,6 +470,8 @@ function renderDesignCategories() {
     label.appendChild(select);
     wrap.appendChild(label);
   });
+  // 若分类里没有 accent，兜底把语言字段放回网格
+  if (langField && !langField.isConnected) wrap.appendChild(langField);
   updateInstructPreview();
 }
 
@@ -551,6 +650,8 @@ function updateContext() {
       ? `当前音色：${state.selected.name}` : '当前音色：未选择';
   } else if (state.tab === 'voice') {
     $('selected-context').textContent = '当前音色：自由设计';
+  } else if (state.tab === 'resource') {
+    $('selected-context').textContent = '资源管理';
   } else {
     $('selected-context').textContent = '当前音色：来自参考音频';
   }
@@ -592,6 +693,246 @@ async function generate(payload, label) {
     state.busy = false;
     updateEngineUI();
   }
+}
+
+// ---------- 资源管理 ----------
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function fmtSize(bytes) {
+  if (!bytes) return '';
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.round(bytes / 1024)} KB`;
+}
+
+async function loadOutputs() {
+  const data = await api('/api/outputs');
+  state.outputs = data.outputs || [];
+  renderResources();
+}
+
+// 计算波形峰值（复用一个解码上下文，避免每条都新建 AudioContext）
+async function computeResourcePeaks(url, name) {
+  if (state.resourcePeaks[name]) return state.resourcePeaks[name];
+  const response = await fetch(url);
+  const raw = await response.arrayBuffer();
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return [];
+  if (!state.wave.ctx) state.wave.ctx = new AudioCtx();
+  const buffer = await state.wave.ctx.decodeAudioData(raw.slice(0));
+  const channel = buffer.getChannelData(0);
+  const count = 120;
+  const block = Math.max(1, Math.floor(channel.length / count));
+  const peaks = [];
+  for (let i = 0; i < count; i += 1) {
+    let max = 0;
+    for (let j = 0; j < block; j += 1) {
+      const idx = i * block + j;
+      if (idx >= channel.length) break;
+      const v = Math.abs(channel[idx]);
+      if (v > max) max = v;
+    }
+    peaks.push(max);
+  }
+  const peak = Math.max(...peaks, 0.001);
+  const normalized = peaks.map((v) => v / peak);
+  state.resourcePeaks[name] = normalized;
+  return normalized;
+}
+
+function drawResourceWave(canvas, peaks, progress = 0) {
+  if (!canvas || !peaks || !peaks.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth || 180;
+  const height = canvas.clientHeight || 32;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const gap = 1.5;
+  const barWidth = Math.max(1, width / peaks.length - gap);
+  const mid = height / 2;
+  for (let i = 0; i < peaks.length; i += 1) {
+    const h = Math.max(2, peaks[i] * (height - 6));
+    const x = i * (barWidth + gap);
+    ctx.fillStyle = i / peaks.length <= progress ? '#6366f1' : '#cbd0e0';
+    ctx.beginPath();
+    ctx.roundRect(x, mid - h / 2, barWidth, h, barWidth / 2);
+    ctx.fill();
+  }
+}
+
+function renderResources() {
+  const list = state.outputs;
+  const size = state.resourcePageSize;
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  if (state.resourcePage > pages) state.resourcePage = pages;
+  const start = (state.resourcePage - 1) * size;
+  const visible = list.slice(start, start + size);
+
+  $('resource-count').textContent = `${list.length} 条`;
+  const wrap = $('resource-list');
+  wrap.innerHTML = '';
+  if (!list.length) {
+    wrap.classList.add('is-empty');
+    wrap.innerHTML = `
+      <div class="empty-state">
+        <span class="empty-icon"><svg class="icon"><use href="#i-empty"/></svg></span>
+        <div class="empty-title">还没有生成产物</div>
+        <div class="empty-desc">生成一条音频后，会自动出现在这里</div>
+      </div>`;
+    renderResourcePager(0, 0);
+    return;
+  }
+  wrap.classList.remove('is-empty');
+
+  visible.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'res-row';
+    const modeLabel = item.mode === 'clone' ? '音色克隆' : item.mode === 'design' ? '语音设计' : '语音生成';
+    row.innerHTML = `
+      <div class="res-row-main">
+        <button type="button" class="res-play" title="播放/暂停"><svg class="icon"><use href="#i-play"/></svg></button>
+        <canvas class="res-wave" title="点击跳转"></canvas>
+        <div class="res-sub">${modeLabel}${item.duration ? ` · ${item.duration} 秒` : ''}${fmtDate(item.created_at) ? ` · ${fmtDate(item.created_at)}` : ''}${fmtSize(item.size) ? ` · ${fmtSize(item.size)}` : ''}</div>
+        <div class="res-actions">
+          <button type="button" class="res-view ctrl-btn" title="查看文案"><svg class="icon"><use href="#i-eye"/></svg></button>
+          <button type="button" class="res-rate ctrl-btn rate-btn" title="播放速度">1x</button>
+          <a class="ctrl-btn" href="${item.audio_url}" download="${item.name}" title="下载"><svg class="icon"><use href="#i-download"/></svg></a>
+          <button type="button" class="res-del ctrl-btn" title="删除"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+      </div>
+      <audio class="res-audio" preload="none" src="${item.audio_url}"></audio>
+    `;
+    const audio = row.querySelector('.res-audio');
+    const canvas = row.querySelector('.res-wave');
+    const playBtn = row.querySelector('.res-play');
+    const rateBtn = row.querySelector('.res-rate');
+    state.resourceAudio[item.name] = audio;
+
+    const syncPlayIcon = () => {
+      const playing = !audio.paused;
+      playBtn.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play');
+    };
+    playBtn.addEventListener('click', () => {
+      if (audio.paused) {
+        // 互斥播放：停止其它资源音频并把进度归零（仅保留当前这一条在播放）
+        Object.values(state.resourceAudio).forEach((other) => {
+          if (other === audio) return;
+          if (!other.paused) other.pause();
+          if (other.currentTime > 0) {
+            try { other.currentTime = 0; } catch { /* ignore */ }
+            other.dispatchEvent(new Event('timeupdate'));
+          }
+        });
+        audio.play().then(syncPlayIcon).catch(() => {});
+      } else audio.pause();
+    });
+    audio.addEventListener('play', syncPlayIcon);
+    audio.addEventListener('pause', syncPlayIcon);
+    audio.addEventListener('ended', syncPlayIcon);
+    audio.addEventListener('timeupdate', () => {
+      drawResWave(canvas, item.name, audio.duration ? audio.currentTime / audio.duration : 0);
+    });
+    const rates = [1, 1.25, 2, 0.5];
+    let rateIndex = state.resourceRates[item.name] ?? 0;
+    rateBtn.addEventListener('click', () => {
+      rateIndex = (rateIndex + 1) % rates.length;
+      state.resourceRates[item.name] = rateIndex;
+      audio.playbackRate = rates[rateIndex];
+      rateBtn.textContent = `${rates[rateIndex]}x`;
+    });
+    canvas.addEventListener('click', (event) => {
+      if (!audio.duration) return;
+      const rect = canvas.getBoundingClientRect();
+      audio.currentTime = ((event.clientX - rect.left) / rect.width) * audio.duration;
+    });
+    row.querySelector('.res-view').addEventListener('click', () => openResourceText(item));
+    row.querySelector('.res-del').addEventListener('click', () => deleteOutput(item));
+
+    // 异步加载波形，逐个填充不阻塞列表渲染
+    computeResourcePeaks(item.audio_url, item.name)
+      .then(() => drawResWave(canvas, item.name, 0))
+      .catch(() => {});
+
+    wrap.appendChild(row);
+  });
+  renderResourcePager(pages, list.length);
+}
+
+function drawResWave(canvas, name, progress) {
+  drawResourceWave(canvas, state.resourcePeaks[name] || [], progress);
+}
+
+function renderResourcePager(pages, total) {
+  const pager = $('resource-pager');
+  if (pages <= 1) { pager.hidden = true; pager.innerHTML = ''; return; }
+  pager.hidden = false;
+  pager.innerHTML = '';
+  const addBtn = (label, page, opts = {}) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pager-btn' + (opts.active ? ' active' : '');
+    b.textContent = label;
+    if (opts.disabled) b.disabled = true;
+    b.addEventListener('click', () => { state.resourcePage = page; renderResources(); });
+    pager.appendChild(b);
+  };
+  addBtn('‹', state.resourcePage - 1, { disabled: state.resourcePage === 1 });
+  for (let i = 1; i <= pages; i += 1) {
+    addBtn(String(i), i, { active: i === state.resourcePage });
+  }
+  addBtn('›', state.resourcePage + 1, { disabled: state.resourcePage === pages });
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+async function deleteOutput(item) {
+  const ok = await showConfirm('删除音频产物', `确定删除这条音频吗？删除后无法恢复。`);
+  if (!ok) return;
+  try {
+    await api(`/api/outputs/${encodeURIComponent(item.name)}`, { method: 'DELETE' });
+    Object.values(state.resourceAudio).forEach((a) => { try { a.pause(); } catch {} });
+    delete state.resourceAudio[item.name];
+    delete state.resourcePeaks[item.name];
+    delete state.resourceRates[item.name];
+    await loadOutputs();
+    setStatus('音频产物已删除。');
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
+function openResourceText(item) {
+  const modal = $('resource-text-modal');
+  const modeLabel = item.mode === 'clone' ? '音色克隆' : item.mode === 'design' ? '语音设计' : '语音生成';
+  const parts = [modeLabel];
+  if (item.duration) parts.push(`${item.duration} 秒`);
+  if (fmtDate(item.created_at)) parts.push(fmtDate(item.created_at));
+  $('rt-meta').textContent = parts.join(' · ');
+  $('rt-text').textContent = item.text || '这条是历史产物，未记录合成文本。';
+  $('rt-download').onclick = () => {
+    const a = document.createElement('a');
+    a.href = item.audio_url;
+    a.download = item.name;
+    a.click();
+  };
+  modal.hidden = false;
+}
+
+function closeResourceText() {
+  $('resource-text-modal').hidden = true;
 }
 
 function showResult(data) {
@@ -743,18 +1084,21 @@ function refreshSaveButton() {
 function switchTab(tab) {
   state.tab = tab;
   document.querySelectorAll('.tab').forEach((el) => el.classList.toggle('active', el.dataset.tab === tab));
-  ['preset', 'voice', 'clone'].forEach((name) => {
+  ['preset', 'voice', 'clone', 'resource'].forEach((name) => {
     $(`panel-${name}`).classList.toggle('active', name === tab);
   });
+  // 通用生成区（文本输入、播放器、标签提示）只在三种生成模式显示
+  document.querySelectorAll('.audio-card, .advanced').forEach((el) => {
+    el.hidden = tab === 'resource';
+  });
   updateContext();
+  if (tab === 'resource') loadOutputs().catch((err) => setStatus(`产物加载失败：${err.message}`, true));
   const url = new URL(location.href);
   url.searchParams.set('tab', tab);
   history.replaceState(null, '', url);
 }
 
 function bindEvents() {
-  $('btn-start').addEventListener('click', startEngine);
-  $('btn-stop').addEventListener('click', stopEngine);
   $('btn-generate').addEventListener('click', generateFromForm);
   $('btn-reset').addEventListener('click', resetPresetFilters);
   ['filter-source', 'filter-gender', 'filter-age', 'filter-trait', 'filter-language', 'filter-dialect'].forEach((id) => {
@@ -766,6 +1110,23 @@ function bindEvents() {
   document.querySelectorAll('.tab').forEach((el) => {
     el.addEventListener('click', () => switchTab(el.dataset.tab));
   });
+
+  // 资源管理
+  $('btn-refresh-resources').addEventListener('click', () => {
+    loadOutputs().then(() => setStatus('资源列表已刷新。')).catch((err) => setStatus(err.message, true));
+  });
+  $('rt-close').addEventListener('click', closeResourceText);
+  $('rt-ok').addEventListener('click', closeResourceText);
+  $('resource-text-modal').addEventListener('click', (event) => {
+    if (event.target === $('resource-text-modal')) closeResourceText();
+  });
+
+  // 参考音频来源：上传 / 录音
+  document.querySelectorAll('.src-tab').forEach((el) => {
+    el.addEventListener('click', () => switchRefSource(el.dataset.src));
+  });
+  $('btn-record').addEventListener('click', toggleRecording);
+
   $('btn-insert-example').addEventListener('click', () => {
     insertAtCursor(state.options.multi_speaker_example || '');
   });
@@ -915,7 +1276,7 @@ function bindEvents() {
 async function init() {
   bindEvents();
   const queryTab = new URL(location.href).searchParams.get('tab');
-  if (['preset', 'voice', 'clone'].includes(queryTab)) switchTab(queryTab);
+  if (['preset', 'voice', 'clone', 'resource'].includes(queryTab)) switchTab(queryTab);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   }

@@ -59,6 +59,11 @@ VOICES_INDEX = VOICES_DIR / "index.json"
 CUSTOM_TRAITS_FILE = VOICES_DIR / "traits.json"
 _voices_lock = threading.Lock()
 
+# 生成产物元数据：每条产物一个 sidecar <name>.json，记录文本/模式/时长/时间，
+# 供「资源管理」列表展示。wav 本体仍在 OUTPUT_DIR，音频文件本身不带文本。
+OUTPUT_INDEX = OUTPUT_DIR / "index.json"
+_outputs_lock = threading.Lock()
+
 # 内置特质（与前端筛选器 / 保存弹窗的默认选项保持一致）
 BUILTIN_TRAITS = [
     "沉稳大气", "磁性浑厚", "专业权威", "亲切自然", "活力明快", "温柔甜美",
@@ -606,6 +611,29 @@ def _write_voice_index(items: list[Dict[str, Any]]) -> None:
     )
 
 
+def _load_output_index() -> list[Dict[str, Any]]:
+    if not OUTPUT_INDEX.exists():
+        return []
+    try:
+        data = json.loads(OUTPUT_INDEX.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _write_output_index(items: list[Dict[str, Any]]) -> None:
+    OUTPUT_INDEX.write_text(
+        json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def _output_mtime(name: str) -> float:
+    try:
+        return (OUTPUT_DIR / name).stat().st_mtime
+    except OSError:
+        return 0.0
+
+
 def _check_trait(value: str) -> Optional[str]:
     """校验特质名称，合法返回 None，否则返回错误信息。"""
     v = (value or "").strip()
@@ -843,6 +871,50 @@ def api_delete_voice(voice_id: str) -> Dict[str, Any]:
     return {"ok": True}
 
 
+@app.get("/api/outputs")
+def api_outputs() -> Dict[str, Any]:
+    """列出全部生成产物（含历史文件），按时间倒序。
+
+    元数据缺失的历史产物仍会出现，text 留空由前端提示；这样切换 CLI 前的
+    旧音频也不会在资源管理中"消失"。
+    """
+    with _outputs_lock:
+        meta = {item.get("name"): item for item in _load_output_index()}
+    outputs: list[Dict[str, Any]] = []
+    for path in OUTPUT_DIR.glob("*.wav"):
+        info = meta.get(path.name, {})
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = 0
+        outputs.append({
+            "name": path.name,
+            "audio_url": f"/audio/{path.name}",
+            "text": info.get("text", ""),
+            "mode": info.get("mode", ""),
+            "duration": info.get("duration"),
+            "created_at": info.get("created_at", _output_mtime(path.name)),
+            "size": size,
+        })
+    outputs.sort(key=lambda x: x.get("created_at", 0), reverse=True)
+    return {"outputs": outputs}
+
+
+@app.delete("/api/outputs/{name}")
+def api_delete_output(name: str) -> Dict[str, Any]:
+    # 仅允许纯文件名，避免路径穿越
+    if name != Path(name).name or not name.endswith(".wav"):
+        raise HTTPException(400, "无效的文件名")
+    target = OUTPUT_DIR / name
+    if not target.exists():
+        raise HTTPException(404, "产物不存在")
+    target.unlink(missing_ok=True)
+    with _outputs_lock:
+        items = [item for item in _load_output_index() if item.get("name") != name]
+        _write_output_index(items)
+    return {"ok": True}
+
+
 @app.post("/api/generate")
 def api_generate(req: GenerateRequest) -> Dict[str, Any]:
     if req.mode not in ("design", "clone"):
@@ -918,6 +990,17 @@ def api_generate(req: GenerateRequest) -> Dict[str, Any]:
         out_path = OUTPUT_DIR / f"{uuid.uuid4().hex}.wav"
         sf.write(out_path, audio[0], model.sampling_rate)
         seconds = round(len(audio[0]) / model.sampling_rate, 2)
+        # 记录产物元数据，供「资源管理」展示文本、模式、时长与时间。
+        with _outputs_lock:
+            items = _load_output_index()
+            items.insert(0, {
+                "name": out_path.name,
+                "text": text,
+                "mode": req.mode,
+                "duration": seconds,
+                "created_at": time.time(),
+            })
+            _write_output_index(items)
         return {
             "audio_url": f"/audio/{out_path.name}",
             "duration": seconds,

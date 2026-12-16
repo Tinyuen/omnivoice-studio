@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="icon" href="/static/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/styles.css?v=14">
+  <link rel="stylesheet" href="/static/styles.css?v=24">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -28,26 +28,25 @@
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
     <symbol id="i-empty" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 5"/><circle cx="9" cy="9" r="1.3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+    <symbol id="i-mic-rec" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
 
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">OV</span>
+        <span class="brand-mark">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 32h7l5-13 7 26 7-20 5 12h9" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
         <div>
-          <h1>OmniVoice Studio</h1>
-          <p>本地语音生成工作台 · 600+ 语言</p>
+          <h1><span class="brand-en">OmniVoice</span> <span class="brand-studio">Studio</span></h1>
+          <p>本地语音生成工作台</p>
         </div>
       </div>
       <div class="engine-bar">
         <span id="engine-dot" class="dot"></span>
-        <span id="engine-label" class="engine-label">引擎未启动</span>
-        <button id="btn-start" class="btn btn-sm" title="启动引擎">
-          <svg class="icon"><use href="#i-power"/></svg><span>启动</span>
-        </button>
-        <button id="btn-stop" class="btn btn-sm btn-secondary" title="停止引擎" disabled>
-          <svg class="icon"><use href="#i-stop"/></svg><span>停止</span>
-        </button>
+        <span id="engine-label" class="engine-label">引擎待命</span>
         <button id="btn-install" class="btn btn-sm btn-secondary" title="安装应用" hidden>
           <svg class="icon"><use href="#i-download"/></svg><span>安装</span>
         </button>
@@ -58,12 +57,12 @@
       <section class="hero">
         <div>
           <h2>把想说的话，交给 OmniVoice</h2>
-          <p>预设音色、自由设计或参考音频克隆，全部在本地完成。</p>
         </div>
         <div class="tabs" role="tablist">
           <button class="tab active" data-tab="preset"><svg class="icon"><use href="#i-spark"/></svg>预设生成</button>
           <button class="tab" data-tab="voice"><svg class="icon"><use href="#i-sliders"/></svg>语音设计</button>
           <button class="tab" data-tab="clone"><svg class="icon"><use href="#i-mic"/></svg>音色克隆</button>
+          <button class="tab" data-tab="resource"><svg class="icon"><use href="#i-folder"/></svg>资源管理</button>
         </div>
       </section>
 
@@ -116,10 +115,10 @@
 
       <section id="panel-voice" class="panel">
         <div class="card voice-card">
-          <div class="card-title"><span>语音设计</span><span class="muted">按官方方式自由组合音色</span></div>
-          <p class="hint">像官方 demo 一样，用性别、年龄、音调、口音和方言组合出一个声音。方言仅对中文生效，英文口音仅对英文生效。</p>
-          <label class="field"><span>语言 / Language</span><select id="design-language"></select></label>
-          <div id="design-categories" class="design-categories"></div>
+          <div class="card-title"><span>语音设计</span></div>
+          <div id="design-categories" class="design-categories">
+            <label class="field" id="design-language-field"><span>语言 / Language</span><select id="design-language"></select></label>
+          </div>
           <div class="instruct-preview">
             <span class="muted">指令预览</span>
             <code id="instruct-preview">Auto</code>
@@ -129,15 +128,32 @@
 
       <section id="panel-clone" class="panel">
         <div class="card clone-card">
-          <div class="card-title"><span>音色克隆</span><span class="muted">上传参考音频</span></div>
+          <div class="card-title"><span>音色克隆</span></div>
           <p class="hint">用一段清晰人声决定音色。当前未开启自动转写，请手动填写音频里的文字。</p>
           <div class="field">
             <span>参考音频</span>
-            <label class="upload-field" for="ref-file">
-              <input id="ref-file" type="file" accept="audio/*">
-              <span class="upload-btn"><svg class="icon"><use href="#i-upload"/></svg>选择文件</span>
-              <span id="ref-file-name" class="upload-name">未选择文件 · 支持 wav / mp3 / m4a，建议 10 秒清晰人声</span>
-            </label>
+            <div class="ref-source-tabs" role="tablist">
+              <button type="button" class="src-tab active" data-src="upload" id="src-tab-upload"><svg class="icon"><use href="#i-upload"/></svg>上传文件</button>
+              <button type="button" class="src-tab" data-src="record" id="src-tab-record"><svg class="icon"><use href="#i-mic-rec"/></svg>在线录音</button>
+            </div>
+            <div id="ref-upload-block">
+              <label class="upload-field" for="ref-file">
+                <input id="ref-file" type="file" accept="audio/*">
+                <span class="upload-btn"><svg class="icon"><use href="#i-upload"/></svg>选择文件</span>
+                <span id="ref-file-name" class="upload-name">未选择文件 · 支持 wav / mp3 / m4a，建议 10 秒清晰人声</span>
+              </label>
+            </div>
+            <div id="ref-record-block" hidden>
+              <div class="record-box">
+                <button type="button" id="btn-record" class="btn btn-primary"><svg class="icon"><use href="#i-mic-rec"/></svg><span>开始录音</span></button>
+                <span id="record-status" class="record-status">点击开始，朗读一段清晰人声后点击停止</span>
+                <span id="record-timer" class="record-timer" hidden>00:00</span>
+              </div>
+              <div id="record-playback" class="record-playback" hidden>
+                <audio id="record-audio" controls></audio>
+                <span class="muted">可试听，满意后填写下方参考文字并生成 / 保存</span>
+              </div>
+            </div>
           </div>
           <label class="field"><span>参考音频文字</span><textarea id="ref-text" rows="3" placeholder="逐字填写参考音频里说的话"></textarea></label>
           <div class="save-voice-row">
@@ -147,12 +163,24 @@
         </div>
       </section>
 
+      <section id="panel-resource" class="panel">
+        <div class="card resource-card">
+          <div class="card-title">
+            <span>资源管理 <small id="resource-count" class="count-badge">0 条</small></span>
+            <button id="btn-refresh-resources" class="icon-btn" title="刷新列表"><svg class="icon"><use href="#i-reset"/></svg></button>
+          </div>
+          <p class="hint">这里列出本机已生成的全部音频产物。点击行末的查看按钮可查看它当时的合成文本。</p>
+          <div id="resource-list" class="resource-list"></div>
+          <div id="resource-pager" class="preset-pager" hidden></div>
+        </div>
+      </section>
+
       <section class="card audio-card">
         <div id="selected-context" class="selected-context">当前音色：未选择</div>
 
         <label class="field"><span>要合成的文本 / Text to Synthesize</span><textarea id="text-input" rows="5" placeholder="输入要朗读的文本……"></textarea></label>
 
-        <details class="tag-helper" open>
+        <details class="tag-helper">
           <summary>非语言标签提示 <span class="muted">点击可插入</span></summary>
           <div id="tag-list" class="tag-list"></div>
           <div class="speaker-example">
@@ -261,6 +289,22 @@
       </div>
     </div>
   </div>
-  <script src="/static/app.js?v=14" defer></script>
+  <div id="resource-text-modal" class="modal-mask" hidden>
+    <div class="modal modal-text">
+      <div class="modal-head">
+        <span>音频文本 <svg class="icon" style="vertical-align:-2px"><use href="#i-eye"/></svg></span>
+        <button id="rt-close" class="modal-close" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="rt-meta" class="rt-meta muted"></div>
+        <div id="rt-text" class="rt-text"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="rt-download" class="btn btn-secondary"><svg class="icon"><use href="#i-download"/></svg><span>下载音频</span></button>
+        <button id="rt-ok" class="btn btn-primary">关闭</button>
+      </div>
+    </div>
+  </div>
+  <script src="/static/app.js?v=18" defer></script>
 </body>
 </html>
