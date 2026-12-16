@@ -54,16 +54,16 @@ body::after {
   z-index: -2;
   pointer-events: none;
   background-image:
-    radial-gradient(ellipse 20% 15% at 14% 22%, rgba(255, 255, 255, 1), transparent 74%),
-    radial-gradient(ellipse 16% 22% at 32% 12%, rgba(255, 255, 255, .95), transparent 72%),
-    radial-gradient(ellipse 24% 14% at 76% 16%, rgba(255, 255, 255, .98), transparent 74%),
-    radial-gradient(ellipse 14% 18% at 88% 38%, rgba(255, 255, 255, .92), transparent 72%),
-    radial-gradient(ellipse 20% 16% at 62% 78%, rgba(255, 255, 255, .97), transparent 74%),
-    radial-gradient(ellipse 15% 20% at 40% 88%, rgba(255, 255, 255, .93), transparent 72%),
-    radial-gradient(ellipse 22% 13% at 18% 72%, rgba(255, 255, 255, .96), transparent 74%),
-    radial-gradient(ellipse 13% 17% at 55% 40%, rgba(255, 255, 255, .88), transparent 72%);
+    radial-gradient(ellipse 20% 15% at 14% 22%, rgba(255,255,255,.92) 0%, rgba(255,255,255,.92) 40%, transparent 71%),
+    radial-gradient(ellipse 16% 22% at 32% 12%, rgba(255,255,255,.86) 0%, rgba(255,255,255,.86) 38%, transparent 69%),
+    radial-gradient(ellipse 24% 14% at 76% 16%, rgba(255,255,255,.90) 0%, rgba(255,255,255,.90) 40%, transparent 71%),
+    radial-gradient(ellipse 14% 18% at 88% 38%, rgba(255,255,255,.84) 0%, rgba(255,255,255,.84) 38%, transparent 69%),
+    radial-gradient(ellipse 20% 16% at 62% 78%, rgba(255,255,255,.89) 0%, rgba(255,255,255,.89) 40%, transparent 71%),
+    radial-gradient(ellipse 15% 20% at 40% 88%, rgba(255,255,255,.85) 0%, rgba(255,255,255,.85) 38%, transparent 69%),
+    radial-gradient(ellipse 22% 13% at 18% 72%, rgba(255,255,255,.88) 0%, rgba(255,255,255,.88) 40%, transparent 71%),
+    radial-gradient(ellipse 13% 17% at 55% 40%, rgba(255,255,255,.80) 0%, rgba(255,255,255,.80) 36%, transparent 67%);
   background-size: 150% 150%;
-  filter: blur(9px);
+  filter: blur(8px);
   animation: aurora-drift 40s ease-in-out infinite alternate;
 }
 @keyframes aurora-drift {
