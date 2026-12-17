@@ -1,7 +1,7 @@
 {
   "name": "OmniVoice Studio",
   "short_name": "OmniVoice",
-  "description": "本地语音生成工作台：预设音色、声音克隆、引擎启停。",
+  "description": "本地语音生成工作台：预设音色、语音设计、音色克隆与资源管理。",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

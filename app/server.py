@@ -494,6 +494,8 @@ class GenerateRequest(BaseModel):
     ref_text: Optional[str] = None
     voice_id: Optional[str] = None
     advanced: Optional[Dict[str, Any]] = None
+    # "preview" 表示试听：产物仍落盘供本次播放，但不进入资源管理器列表
+    purpose: str = "generate"
 
 
 def _status() -> Dict[str, Any]:
@@ -883,6 +885,9 @@ def api_outputs() -> Dict[str, Any]:
     outputs: list[Dict[str, Any]] = []
     for path in OUTPUT_DIR.glob("*.wav"):
         info = meta.get(path.name, {})
+        # 试听产物不进入资源管理器（前置过滤）
+        if info.get("purpose") == "preview":
+            continue
         try:
             size = path.stat().st_size
         except OSError:
@@ -997,6 +1002,7 @@ def api_generate(req: GenerateRequest) -> Dict[str, Any]:
                 "name": out_path.name,
                 "text": text,
                 "mode": req.mode,
+                "purpose": "preview" if req.purpose == "preview" else "generate",
                 "duration": seconds,
                 "created_at": time.time(),
             })

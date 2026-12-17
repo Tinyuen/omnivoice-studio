@@ -654,6 +654,25 @@ body::after {
 
 /* ---------- 资源管理 ---------- */
 .resource-card { width: 100%; }
+.resource-filters {
+  display: grid; grid-template-columns: 1fr 1fr 1.6fr auto;
+  gap: 12px; align-items: end;
+  padding: 12px 14px; margin-bottom: 14px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
+}
+.resource-filters .field { margin-bottom: 0; }
+.res-date-field { min-width: 0; }
+.res-date-range { display: flex; align-items: center; gap: 6px; }
+.res-date-range input { flex: 1 1 0; min-width: 0; font-size: 12px; padding: 6px 8px; }
+.res-date-sep { color: var(--muted); font-size: 12px; flex: 0 0 auto; }
+.res-reset { height: 32px; margin-bottom: 0; }
+@media (max-width: 860px) {
+  .resource-filters { grid-template-columns: 1fr 1fr; }
+  .res-reset { justify-self: start; }
+}
+@media (max-width: 520px) {
+  .resource-filters { grid-template-columns: 1fr; }
+}
 .resource-list { display: flex; flex-direction: column; gap: 8px; }
 .resource-list.is-empty { display: flex; }
 .res-row {

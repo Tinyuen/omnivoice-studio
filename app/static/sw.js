@@ -1,4 +1,4 @@
-const CACHE_NAME = 'omnivoice-studio-v26';
+const CACHE_NAME = 'omnivoice-studio-v27';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',

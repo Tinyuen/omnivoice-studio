@@ -769,8 +769,47 @@ function drawResourceWave(canvas, peaks, progress = 0) {
   }
 }
 
+function matchesResourceFilters(item) {
+  // 时长
+  const durVal = $('res-filter-duration').value;
+  if (durVal !== 'all') {
+    const d = item.duration;
+    if (d === null || d === undefined || !Number.isFinite(Number(d))) return false;
+    const sec = Number(d);
+    if (durVal === '0-30' && !(sec < 30)) return false;
+    if (durVal === '30-60' && !(sec >= 30 && sec < 60)) return false;
+    if (durVal === '60-90' && !(sec >= 60 && sec < 90)) return false;
+    if (durVal === '90-120' && !(sec >= 90 && sec < 120)) return false;
+    if (durVal === '120+' && !(sec >= 120)) return false;
+  }
+  // 大小（KB）
+  const sizeVal = $('res-filter-size').value;
+  if (sizeVal !== 'all') {
+    const kb = Number(item.size || 0) / 1024;
+    if (sizeVal === '0-100' && !(kb < 100)) return false;
+    if (sizeVal === '100-200' && !(kb >= 100 && kb < 200)) return false;
+    if (sizeVal === '200-500' && !(kb >= 200 && kb < 500)) return false;
+    if (sizeVal === '500-1024' && !(kb >= 500 && kb < 1024)) return false;
+    if (sizeVal === '1024-2048' && !(kb >= 1024 && kb < 2048)) return false;
+    if (sizeVal === '2048-5120' && !(kb >= 2048 && kb < 5120)) return false;
+    if (sizeVal === '5120+' && !(kb >= 5120)) return false;
+  }
+  // 生成时间范围（按日期，含当天）
+  const from = $('res-filter-from').value;
+  const to = $('res-filter-to').value;
+  if (from || to) {
+    const ts = item.created_at;
+    if (!ts) return false;
+    const day = new Date(ts * 1000);
+    const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    if (from && ymd < from) return false;
+    if (to && ymd > to) return false;
+  }
+  return true;
+}
+
 function renderResources() {
-  const list = state.outputs;
+  const list = state.outputs.filter(matchesResourceFilters);
   const size = state.resourcePageSize;
   const pages = Math.max(1, Math.ceil(list.length / size));
   if (state.resourcePage > pages) state.resourcePage = pages;
@@ -785,8 +824,8 @@ function renderResources() {
     wrap.innerHTML = `
       <div class="empty-state">
         <span class="empty-icon"><svg class="icon"><use href="#i-empty"/></svg></span>
-        <div class="empty-title">还没有生成产物</div>
-        <div class="empty-desc">生成一条音频后，会自动出现在这里</div>
+        <div class="empty-title">没有符合条件的音频</div>
+        <div class="empty-desc">试试放宽筛选条件</div>
       </div>`;
     renderResourcePager(0, 0);
     return;
@@ -1064,13 +1103,13 @@ function previewPreset(p) {
   const text = p.sample || '你好，这是音色试听。';
   if (p.source === 'user') {
     return generate({
-      mode: 'clone', text,
+      mode: 'clone', text, purpose: 'preview',
       voice_id: p.id, language: p.language,
       advanced: advancedConfig(),
     }, `正在试听「${p.name}」……`);
   }
   return generate({
-    mode: 'design', text,
+    mode: 'design', text, purpose: 'preview',
     instruct: p.instruct, language: p.language,
     advanced: advancedConfig(),
   }, `正在试听「${p.name}」……`);
@@ -1114,6 +1153,17 @@ function bindEvents() {
   // 资源管理
   $('btn-refresh-resources').addEventListener('click', () => {
     loadOutputs().then(() => setStatus('资源列表已刷新。')).catch((err) => setStatus(err.message, true));
+  });
+  ['res-filter-duration', 'res-filter-size', 'res-filter-from', 'res-filter-to'].forEach((id) => {
+    $(id).addEventListener('change', () => { state.resourcePage = 1; renderResources(); });
+  });
+  $('btn-res-reset').addEventListener('click', () => {
+    $('res-filter-duration').value = 'all';
+    $('res-filter-size').value = 'all';
+    $('res-filter-from').value = '';
+    $('res-filter-to').value = '';
+    state.resourcePage = 1;
+    renderResources();
   });
   $('rt-close').addEventListener('click', closeResourceText);
   $('rt-ok').addEventListener('click', closeResourceText);
