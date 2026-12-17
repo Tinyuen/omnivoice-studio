@@ -587,7 +587,7 @@ function renderPresets() {
           <div class="preset-sub">${p.gender} · ${p.age} · ${p.language}${p.dialect !== '普通话' ? ' · ' + p.dialect : ''}</div>
         </div>
       </div>
-      <div class="tags">${badge}${p.traits.map((t) => `<span class="tag">${t}</span>`).join('')}</div>
+      <div class="tags"><div class="tags-track">${badge}${p.traits.map((t) => `<span class="tag">${t}</span>`).join('')}</div></div>
     `;
     card.addEventListener('click', () => selectPreset(p));
     card.querySelector('.preview').addEventListener('click', (event) => {
@@ -601,6 +601,15 @@ function renderPresets() {
       });
     }
     grid.appendChild(card);
+  });
+  // 计算每张卡标签的溢出宽度，供悬停滚动使用（布局完成后测量）
+  requestAnimationFrame(() => {
+    document.querySelectorAll('#preset-grid .tags').forEach((tagsEl) => {
+      const track = tagsEl.querySelector('.tags-track');
+      if (!track) return;
+      const over = Math.max(0, track.scrollWidth - tagsEl.clientWidth);
+      tagsEl.style.setProperty('--tag-over', `${over}px`);
+    });
   });
   renderPager(pages, list.length);
 }

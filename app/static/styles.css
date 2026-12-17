@@ -423,8 +423,14 @@ body::after {
 .preset-card[data-gender="童声"] .avatar { background: linear-gradient(135deg, #c4b5fd, #a855f7); }
 .preset-name { font-weight: 700; font-size: 13px; }
 .preset-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
-.tag { font-size: 11px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; }
+/* 特质标签：单行展示，超出截断；悬停时平滑滚动到末尾 */
+.tags { display: block; overflow: hidden; margin-top: 10px; }
+.tags-track {
+  display: inline-flex; flex-wrap: nowrap; gap: 4px; white-space: nowrap;
+  transition: transform .9s cubic-bezier(.22,.68,.32,1);
+}
+.tags:hover .tags-track { transform: translateX(calc(-1 * var(--tag-over, 0px))); }
+.tag { flex: 0 0 auto; font-size: 11px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; }
 .preset-card .preview {
   position: absolute; right: 9px; top: 9px;
   width: 28px; height: 28px; border-radius: 50%;
