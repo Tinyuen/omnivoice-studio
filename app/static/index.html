@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="icon" href="/static/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/styles.css?v=28">
+  <link rel="stylesheet" href="/static/styles.css?v=29">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -148,10 +148,9 @@
                 <button type="button" id="btn-record" class="btn btn-primary"><svg class="icon"><use href="#i-mic-rec"/></svg><span>开始录音</span></button>
                 <span id="record-status" class="record-status">点击开始，朗读一段清晰人声后点击停止</span>
                 <span id="record-timer" class="record-timer" hidden>00:00</span>
-              </div>
-              <div id="record-playback" class="record-playback" hidden>
-                <audio id="record-audio" controls></audio>
-                <span class="muted">可试听，满意后填写下方参考文字并生成 / 保存</span>
+                <div id="record-playback" class="record-playback" hidden>
+                  <audio id="record-audio" controls></audio>
+                </div>
               </div>
             </div>
           </div>
@@ -338,6 +337,6 @@
       </div>
     </div>
   </div>
-  <script src="/static/app.js?v=28" defer></script>
+  <script src="/static/app.js?v=29" defer></script>
 </body>
 </html>

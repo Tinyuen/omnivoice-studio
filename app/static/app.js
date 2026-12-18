@@ -420,6 +420,7 @@ async function startRecording() {
     $('record-status').textContent = '录音中……再次点击结束';
     btn.querySelector('span').textContent = '停止录音';
     btn.classList.add('recording');
+    btn.closest('.record-box').classList.add('recording');
     state.recordTimer = setInterval(() => {
       state.recordSeconds += 1;
       $('record-timer').textContent = fmtClock(state.recordSeconds);
@@ -437,6 +438,7 @@ function stopRecording() {
   const btn = $('btn-record');
   btn.querySelector('span').textContent = '重新录音';
   btn.classList.remove('recording');
+  btn.closest('.record-box').classList.remove('recording');
   $('record-status').textContent = '录音已结束，可试听或重新录制';
 }
 
